@@ -1,5 +1,0 @@
-shapely>=2.0
-
-# Solo para la ruta PostGIS opcional (cargar_postgis.py)
-psycopg[binary]>=3.1
-python-dotenv>=1.0

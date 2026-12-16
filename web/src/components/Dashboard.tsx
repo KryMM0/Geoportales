@@ -155,11 +155,7 @@ export default function Dashboard() {
           <p className="font-semibold text-red-800">No se pudieron cargar los datos</p>
           <p className="text-red-700">{error}</p>
           <p className="text-xs text-red-600">
-            Genera los archivos con{" "}
-            <code className="rounded bg-white px-1 py-0.5">
-              python scripts/preparar_datos.py
-            </code>{" "}
-            y recarga la página.
+            Revisa tu conexión y recarga la página.
           </p>
         </div>
       </main>

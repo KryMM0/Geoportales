@@ -5,16 +5,14 @@ out/
 dist/
 *.tsbuildinfo
 
-# Entorno y claves
+# Entorno y claves: nunca van al repositorio.
+# En Vercel se cargan en Settings > Environment Variables.
 .env
 .env.*
-!.env.example
-!.env.supabase.example
-.env.supabase
 .vercel/
+CREDENCIALES*.md
 
-# Datos originales: no van al repositorio.
-# web/public/datos/ SI se versiona: sin esos archivos, un clon saldria vacio.
+# Datos originales. web/public/datos/ SI se versiona: es lo que muestra el sitio.
 *.gpkg
 *.csv
 *.shp
@@ -22,17 +20,14 @@ dist/
 *.shx
 *.prj
 *.cpg
-*.qmd
-*.sbn
-*.sbx
-scripts/.datos_tmp/
-respaldos/
 
-# Documentos de trabajo locales
-GUIA_GEOPORTAL*.md
-FICHA_PROYECTO.md
-ARQUITECTURA.md
-CREDENCIALES*.md
+# Trabajo local: no hace falta para publicar
+/*.md
+!/README.md
+/LEEME.txt
+/db/
+/scripts/
+/respaldos/
 .claude/
 
 # Python
