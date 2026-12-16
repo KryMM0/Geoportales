@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Datos, Dignidad, Organizacion, Territorio } from "@/lib/tipos";
 import { cargarDatos } from "@/lib/cargar";
 import {
@@ -18,13 +18,16 @@ import Leyenda, { type ModoColor } from "@/components/Leyenda";
 import Indicadores from "@/components/Indicadores";
 import DetalleTerritorio from "@/components/DetalleTerritorio";
 import TablaTop from "@/components/TablaTop";
+import FormularioImpugnacion from "@/components/FormularioImpugnacion";
+import Impugnaciones from "@/components/Impugnaciones";
 import MasVotados from "@/components/MasVotados";
 import RankingOrganizaciones from "@/components/RankingOrganizaciones";
+import VentanaImpugnacion from "@/components/VentanaImpugnacion";
 
 const SIN_TERRITORIOS: Record<string, Territorio> = {};
 const SIN_ORGANIZACIONES: Organizacion[] = [];
 
-type Pestana = "territorio" | "top" | "organizaciones" | "masvotados";
+type Pestana = "territorio" | "top" | "organizaciones" | "masvotados" | "impugnaciones";
 
 export default function Dashboard() {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -35,6 +38,12 @@ export default function Dashboard() {
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [foco, setFoco] = useState<string | null>(null);
   const [resaltada, setResaltada] = useState<string | null>(null);
+  // la pestaña consulta la base recién cuando se abre por primera vez
+  const [impugnacionesAbierta, setImpugnacionesAbierta] = useState(false);
+  const [registrada, setRegistrada] = useState<number | null>(null);
+  const [ventana, setVentana] = useState(false);
+  // `borrador` cambia para empezar un formulario en blanco
+  const [formulario, setFormulario] = useState({ territorio: "", borrador: 0 });
 
   useEffect(() => {
     let vivo = true;
@@ -78,6 +87,28 @@ export default function Dashboard() {
     setSeleccion(null);
     setFoco(null);
     setResaltada(null);
+    setFormulario((f) => ({ territorio: "", borrador: f.borrador + 1 }));
+    setRegistrada(null);
+  }
+
+  function abrirPestana(clave: Pestana) {
+    setPestana(clave);
+    if (clave === "impugnaciones") setImpugnacionesAbierta(true);
+  }
+
+  /** Abre la ventana. Reabrir el mismo territorio conserva lo escrito. */
+  function impugnar(id: string) {
+    setFormulario((f) =>
+      f.territorio === id ? f : { territorio: id, borrador: f.borrador + 1 }
+    );
+    setVentana(true);
+  }
+
+  function alRegistrar(numero: number) {
+    setVentana(false);
+    setRegistrada(numero);
+    setFormulario((f) => ({ territorio: "", borrador: f.borrador + 1 }));
+    abrirPestana("impugnaciones");
   }
 
   function elegirEn(destino: Dignidad, id: string) {
@@ -95,6 +126,18 @@ export default function Dashboard() {
     setFoco(id);
     setPestana("territorio");
   }, []);
+
+  const panel = useRef<HTMLElement>(null);
+  const tocarMapa = useCallback(
+    (id: string) => {
+      elegir(id);
+      // en pantallas angostas la ficha queda debajo del mapa
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
+        panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [elegir]
+  );
 
   const colorear = useCallback(
     (t: Territorio | undefined) => {
@@ -232,7 +275,7 @@ export default function Dashboard() {
             territorios={territorios}
             colorear={colorear}
             seleccion={seleccion}
-            onSeleccionar={elegir}
+            onSeleccionar={tocarMapa}
             foco={foco}
             overlay={
               <Leyenda
@@ -246,20 +289,23 @@ export default function Dashboard() {
           />
         </section>
 
-        <section className="order-2 flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-1 lg:min-h-0">
+        <section
+          ref={panel}
+          className="order-2 flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-1 lg:min-h-0">
           <div className="flex shrink-0 border-b border-stone-200 text-xs">
             {(
               [
                 ["territorio", "Territorio"],
-                ["top", `Top ${dignidad === "ALCALDE" ? "alcaldes" : "prefectos"}`],
+                ["top", "Top"],
                 ["organizaciones", "Organizaciones"],
                 ["masvotados", "Más votado"],
+                ["impugnaciones", "Impugnaciones"],
               ] as [Pestana, string][]
             ).map(([clave, texto]) => (
               <button
                 key={clave}
-                onClick={() => setPestana(clave)}
-                className={`flex-auto px-1.5 py-2 font-medium ${
+                onClick={() => abrirPestana(clave)}
+                className={`flex-auto px-1 py-2 font-medium ${
                   pestana === clave
                     ? "border-b-2 border-stone-800 text-stone-900"
                     : "text-stone-500 hover:text-stone-800"
@@ -277,6 +323,7 @@ export default function Dashboard() {
                   territorio={seleccionado}
                   resultados={datos.resultados[dignidad]}
                   dignidad={dignidad}
+                  onImpugnar={impugnar}
                   conPoligono={
                     seleccionado ? conPoligono.has(seleccionado.ID) : true
                   }
@@ -310,9 +357,39 @@ export default function Dashboard() {
             <div className="h-full" hidden={pestana !== "masvotados"}>
               <MasVotados territorios={datos.territorios} onElegir={elegirEn} />
             </div>
+
+            {impugnacionesAbierta && (
+              <div className="h-full" hidden={pestana !== "impugnaciones"}>
+                <Impugnaciones
+                  // al registrar una nueva se vuelve a consultar la lista
+                  key={`${dignidad}-${registrada}`}
+                  dignidad={dignidad}
+                  registrada={registrada}
+                  onNueva={() => impugnar(seleccionado?.ID ?? "")}
+                  onElegir={elegir}
+                />
+              </div>
+            )}
           </div>
         </section>
       </main>
+
+      <VentanaImpugnacion
+        abierta={ventana}
+        onCerrar={() => setVentana(false)}
+        dignidad={dignidad}
+        territorio={territorios[formulario.territorio] ?? null}
+      >
+        <FormularioImpugnacion
+          key={formulario.borrador}
+          dignidad={dignidad}
+          territorios={lista}
+          resultados={datos.resultados[dignidad]}
+          territorioId={formulario.territorio}
+          onTerritorio={(id) => setFormulario((f) => ({ ...f, territorio: id }))}
+          onRegistrada={alRegistrar}
+        />
+      </VentanaImpugnacion>
 
       <footer className="border-t border-stone-200 bg-white px-4 py-1.5 text-[10px] text-stone-500">
         Fuente: {datos.meta.fuente} · datos preliminares · corte{" "}

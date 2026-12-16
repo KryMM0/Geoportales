@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
-// Sitio 100 % estatico: `npm run build` deja todo en web/out/.
+// La pagina es estatica, pero /api/impugnaciones necesita servidor: por eso ya no
+// se usa `output: "export"`.
 const nextConfig: NextConfig = {
-  output: "export",
   turbopack: {
     rules: {
       "*.css": {

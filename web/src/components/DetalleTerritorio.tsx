@@ -16,6 +16,7 @@ type Props = {
   resultados: Resultado[];
   dignidad: Dignidad;
   conPoligono: boolean;
+  onImpugnar: (id: string) => void;
 };
 
 export default function DetalleTerritorio({
@@ -23,6 +24,7 @@ export default function DetalleTerritorio({
   resultados,
   dignidad,
   conPoligono,
+  onImpugnar,
 }: Props) {
   if (!territorio) {
     return (
@@ -119,6 +121,13 @@ export default function DetalleTerritorio({
           No hay resultados de {dignidad.toLowerCase()} para este territorio.
         </p>
       )}
+
+      <button
+        onClick={() => onImpugnar(territorio.ID)}
+        className="w-full rounded-md bg-stone-800 px-3 py-2 text-xs font-medium text-white hover:bg-stone-700"
+      >
+        Impugnar este resultado
+      </button>
 
       {candidatos.length > 0 && (
         <div>

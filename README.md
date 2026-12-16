@@ -11,6 +11,8 @@ Mapa interactivo de las elecciones seccionales de Ecuador (29 de noviembre de
   con filtros y descarga en CSV.
 - **Organizaciones**: top por victorias o votos y resaltado en el mapa.
 - **Más votado**: alcalde y prefecto con más votos del país.
+- **Impugnaciones**: registro ciudadano por cantón o provincia, con su estado de
+  revisión. No es un trámite oficial.
 
 ## Ejecutar en local
 
@@ -24,8 +26,16 @@ npm run dev      # http://localhost:3100
 
 ## Publicar en Vercel
 
-Importar el repositorio y elegir `web` como **Root Directory**. El sitio es
-estático y no necesita variables de entorno.
+Importar el repositorio y elegir `web` como **Root Directory**.
+
+El mapa y los resultados no necesitan variables de entorno. Las impugnaciones se
+guardan en Supabase y leen dos, solo en el servidor (en local, en `web/.env.local`,
+que Git ignora):
+
+| Variable | Valor |
+| --- | --- |
+| `SUPABASE_URL` | dirección del proyecto |
+| `SUPABASE_PUBLISHABLE_KEY` | clave publicable, nunca la secreta |
 
 ## Datos
 
