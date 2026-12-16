@@ -60,11 +60,19 @@ export async function leerImpugnaciones(): Promise<Impugnacion[]> {
   )) as Impugnacion[];
 }
 
-export async function registrarImpugnacion(
-  datos: Record<string, string | number | null>
-): Promise<number> {
-  return (await pedir("rpc/registrar_impugnacion", {
+/** Ejecuta una función de la base. */
+export async function llamar<T>(
+  funcion: string,
+  datos: Record<string, unknown>
+): Promise<T> {
+  return (await pedir(`rpc/${funcion}`, {
     method: "POST",
     body: JSON.stringify(datos),
-  })) as number;
+  })) as T;
+}
+
+export function registrarImpugnacion(
+  datos: Record<string, string | number | null>
+): Promise<number> {
+  return llamar("registrar_impugnacion", datos);
 }

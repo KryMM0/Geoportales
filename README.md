@@ -29,13 +29,14 @@ npm run dev      # http://localhost:3100
 Importar el repositorio y elegir `web` como **Root Directory**.
 
 El mapa y los resultados no necesitan variables de entorno. Las impugnaciones se
-guardan en Supabase y leen dos, solo en el servidor (en local, en `web/.env.local`,
+guardan en Supabase, con avisos opcionales por Telegram, y leen estas, solo en el servidor (en local, en `web/.env.local`,
 que Git ignora):
 
 | Variable | Valor |
 | --- | --- |
 | `SUPABASE_URL` | dirección del proyecto |
 | `SUPABASE_PUBLISHABLE_KEY` | clave publicable, nunca la secreta |
+| `TELEGRAM_BOT_TOKEN` | token del bot, solo para los avisos |
 
 ## Datos
 
