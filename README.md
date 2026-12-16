@@ -62,6 +62,7 @@ Si PowerShell bloquea `npm.ps1`, invoca `cmd /c npm run dev`.
 - **Mapa coroloplético** por cantón (alcaldes) o provincia (prefectos), con tres
   formas de colorear: organización ganadora, margen sobre el segundo y
   participación.
+- **Mapa base**: claro o satelital (Esri World Imagery, sin clave).
 - **Indicadores**: territorios con resultados, votos válidos, participación
   ponderada y organización líder.
 - **Detalle del territorio**: ganador, margen, tabla completa de candidatos y

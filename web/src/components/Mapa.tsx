@@ -20,6 +20,43 @@ type Props = {
   overlay?: ReactNode;
 };
 
+type Base = "claro" | "satelital";
+
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+
+// Teselas de Esri: sin clave, con atribucion. Sobre la imagen satelital el
+// relleno es mas transparente para que se vea el terreno.
+const BASES: Record<
+  Base,
+  { nombre: string; url: string; creditos: string; relleno: number; borde: string }
+> = {
+  claro: {
+    nombre: "Claro",
+    url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    creditos: "Tiles © Esri — Esri, DeLorme, NAVTEQ",
+    relleno: 0.82,
+    borde: "#78716c",
+  },
+  satelital: {
+    nombre: "Satelital",
+    url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+    creditos: "Imágenes © Esri, Maxar, Earthstar Geographics, GIS User Community",
+    relleno: 0.5,
+    borde: "#ffffff",
+  },
+};
+
+function estilo(base: Base, color: string, elegido: boolean): Leaflet.PathOptions {
+  const { relleno, borde } = BASES[base];
+  // el elegido se distingue por el borde grueso: negro en claro, blanco en satelital
+  return {
+    color: elegido ? (base === "claro" ? "#1c1917" : "#ffffff") : borde,
+    weight: elegido ? (base === "claro" ? 2.4 : 3.5) : 0.7,
+    fillColor: color,
+    fillOpacity: elegido && base === "claro" ? 0.95 : relleno,
+  };
+}
+
 export default function Mapa({
   capaId,
   geojson,
@@ -37,13 +74,17 @@ export default function Mapa({
   const capaActual = useRef<string>("");
   const seleccionRef = useRef(seleccion);
   const focoRef = useRef(foco);
+  const teselas = useRef<Leaflet.TileLayer | null>(null);
+  const [base, setBase] = useState<Base>("claro");
+  const baseRef = useRef<Base>(base);
   const [listo, setListo] = useState(false);
 
   // los eventos de cada poligono leen la seleccion vigente, no la del montaje
   useEffect(() => {
     seleccionRef.current = seleccion;
     focoRef.current = foco;
-  }, [seleccion, foco]);
+    baseRef.current = base;
+  }, [seleccion, foco, base]);
 
   // Inicializacion del mapa (una vez)
   useEffect(() => {
@@ -62,13 +103,6 @@ export default function Mapa({
         maxZoom: 13,
       });
       L.control.zoom({ position: "bottomright" }).addTo(m);
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        {
-          attribution: "Tiles © Esri — Esri, DeLorme, NAVTEQ",
-          maxZoom: 16,
-        }
-      ).addTo(m);
       m.setView([-1.4, -78.4], 6);
 
       mapa.current = m;
@@ -86,10 +120,29 @@ export default function Mapa({
       mapa.current?.remove();
       mapa.current = null;
       capa.current = null;
+      teselas.current = null;
       porId.current = new Map();
       setListo(false);
     };
   }, []);
+
+  // Mapa base
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const L = await cargarLeaflet();
+      const m = mapa.current;
+      if (cancelado || !m) return;
+      teselas.current?.remove();
+      teselas.current = L.tileLayer(BASES[base].url, {
+        attribution: BASES[base].creditos,
+        maxZoom: 16,
+      }).addTo(m);
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [base, listo]);
 
   // Capa de territorios
   useEffect(() => {
@@ -148,12 +201,7 @@ export default function Mapa({
           const id = String(f?.properties?.ID ?? "");
           const t = territorios[id];
           const elegido = id === seleccion;
-          return {
-            color: elegido ? "#1c1917" : "#78716c",
-            weight: elegido ? 2.4 : 0.7,
-            fillColor: t ? colorear(t) : SIN_DATO,
-            fillOpacity: elegido ? 0.95 : 0.82,
-          };
+          return estilo(baseRef.current, t ? colorear(t) : SIN_DATO, elegido);
         },
         onEachFeature: (f, layer) => {
           const id = String(f.properties?.ID ?? "");
@@ -164,10 +212,17 @@ export default function Mapa({
           path.bindTooltip(crearTooltip(id, nombre), { sticky: true });
           path.on("click", () => onSeleccionar(id));
           path.on("mouseover", () => {
-            if (id !== seleccionRef.current) path.setStyle({ weight: 2, color: "#44403c" });
+            if (id !== seleccionRef.current) {
+              path.setStyle({
+                weight: 2,
+                color: baseRef.current === "claro" ? "#44403c" : "#ffffff",
+              });
+            }
           });
           path.on("mouseout", () => {
-            if (id !== seleccionRef.current) path.setStyle({ weight: 0.7, color: "#78716c" });
+            if (id !== seleccionRef.current) {
+              path.setStyle({ weight: 0.7, color: BASES[baseRef.current].borde });
+            }
           });
         },
       }).addTo(m);
@@ -209,15 +264,10 @@ export default function Mapa({
       const id = String(path.feature?.properties?.ID ?? "");
       const t = territorios[id];
       const elegido = id === seleccion;
-      path.setStyle({
-        color: elegido ? "#1c1917" : "#78716c",
-        weight: elegido ? 2.4 : 0.7,
-        fillColor: t ? colorear(t) : SIN_DATO,
-        fillOpacity: elegido ? 0.95 : 0.82,
-      });
+      path.setStyle(estilo(base, t ? colorear(t) : SIN_DATO, elegido));
       if (elegido) path.bringToFront();
     });
-  }, [seleccion, colorear, territorios]);
+  }, [seleccion, colorear, territorios, base]);
 
   // Encuadre pedido desde la tabla
   useEffect(() => {
@@ -241,6 +291,26 @@ export default function Mapa({
   return (
     <div className="relative flex h-full w-full flex-col">
       <div ref={contenedor} className="z-0 min-h-0 w-full flex-1" />
+      <div
+        role="group"
+        aria-label="Mapa base"
+        className="absolute left-3 top-3 z-10 flex rounded-lg border border-stone-300 bg-white p-0.5 text-[11px] shadow-sm"
+      >
+        {(Object.keys(BASES) as Base[]).map((clave) => (
+          <button
+            key={clave}
+            onClick={() => setBase(clave)}
+            aria-pressed={base === clave}
+            className={`rounded-md px-2 py-1 ${
+              base === clave
+                ? "bg-stone-800 text-white"
+                : "text-stone-700 hover:bg-stone-100"
+            }`}
+          >
+            {BASES[clave].nombre}
+          </button>
+        ))}
+      </div>
       <div className="absolute right-3 top-3 z-10 flex rounded-lg border border-stone-300 bg-white p-0.5 text-[11px] shadow-sm">
         <button
           onClick={() => irA("continente")}
