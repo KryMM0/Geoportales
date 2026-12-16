@@ -1,0 +1,284 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Datos, Dignidad, Territorio } from "@/lib/tipos";
+import { cargarDatos } from "@/lib/cargar";
+import { colorOrganizacion, colorPorMargen, colorPorParticipacion, SIN_DATO } from "@/lib/colores";
+import { fmtNumero, fmtPorcentaje } from "@/lib/formato";
+import Mapa from "@/components/Mapa";
+import Leyenda, { type ModoColor } from "@/components/Leyenda";
+import Indicadores from "@/components/Indicadores";
+import DetalleTerritorio from "@/components/DetalleTerritorio";
+import TablaTop from "@/components/TablaTop";
+import RankingOrganizaciones from "@/components/RankingOrganizaciones";
+
+type Pestana = "territorio" | "top" | "organizaciones";
+
+export default function Dashboard() {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dignidad, setDignidad] = useState<Dignidad>("ALCALDE");
+  const [modo, setModo] = useState<ModoColor>("ganador");
+  const [pestana, setPestana] = useState<Pestana>("top");
+  const [seleccion, setSeleccion] = useState<string | null>(null);
+  const [foco, setFoco] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    cargarDatos()
+      .then((d) => {
+        if (vivo) setDatos(d);
+      })
+      .catch((e: Error) => {
+        if (vivo) setError(e.message);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const nivel = dignidad === "ALCALDE" ? "CANTON" : "PROVINCIA";
+  const territorios = datos?.territorios[nivel] ?? {};
+  const geojson = datos
+    ? dignidad === "ALCALDE"
+      ? datos.cantones
+      : datos.provincias
+    : null;
+
+  const lista = useMemo(() => Object.values(territorios), [territorios]);
+
+  const conPoligono = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of geojson?.features ?? []) {
+      ids.add(String(f.properties?.ID));
+    }
+    return ids;
+  }, [geojson]);
+
+  const organizaciones = datos?.organizaciones[dignidad].organizaciones ?? [];
+  const totalVotos = datos?.organizaciones[dignidad].votos_totales ?? 0;
+  const seleccionado: Territorio | null = seleccion ? territorios[seleccion] ?? null : null;
+
+  useEffect(() => {
+    setSeleccion(null);
+    setFoco(null);
+  }, [dignidad]);
+
+  const elegir = useCallback((id: string) => {
+    setSeleccion(id);
+    setFoco(id);
+    setPestana("territorio");
+  }, []);
+
+  const colorear = useCallback(
+    (t: Territorio | undefined) => {
+      if (!t) return SIN_DATO;
+      if (modo === "ganador") {
+        return t.ORGANIZACION_1
+          ? colorOrganizacion(t.ORGANIZACION_1)
+          : SIN_DATO;
+      }
+      if (modo === "margen") {
+        return colorPorMargen(
+          t.PORC_1 != null && t.PORC_2 != null ? t.PORC_1 - t.PORC_2 : null
+        );
+      }
+      return colorPorParticipacion(t.PARTICIPACION);
+    },
+    [modo]
+  );
+
+  const kpis = useMemo(() => {
+    const votos = lista.reduce((s, t) => s + (t.VOTOS_VALIDOS ?? 0), 0);
+    const sufragantes = lista.reduce((s, t) => s + (t.SUFRAGANTES ?? 0), 0);
+    const electores = lista.reduce((s, t) => s + (t.ELECTORES ?? 0), 0);
+    const participacion = electores ? (100 * sufragantes) / electores : null;
+    const lider = organizaciones[0];
+    return [
+      {
+        etiqueta: "Territorios",
+        valor: fmtNumero(lista.length),
+        detalle:
+          dignidad === "ALCALDE" ? "cantones con resultados" : "provincias con resultados",
+      },
+      {
+        etiqueta: "Votos válidos",
+        valor: fmtNumero(votos),
+        detalle: "suma de los territorios",
+      },
+      {
+        etiqueta: "Participación",
+        valor: fmtPorcentaje(participacion),
+        detalle: "ponderada por electores",
+      },
+      {
+        etiqueta: "Organización líder",
+        valor: lider ? lider.organizacion : "—",
+        detalle: lider
+          ? `${lider.victorias} victorias · ${fmtPorcentaje(lider.porcentaje)} de los votos`
+          : undefined,
+        color: lider ? colorOrganizacion(lider.organizacion) : undefined,
+      },
+    ];
+  }, [lista, organizaciones, dignidad]);
+
+  if (error) {
+    return (
+      <main className="flex h-dvh items-center justify-center p-6">
+        <div className="max-w-md space-y-2 rounded-xl border border-red-200 bg-red-50 p-5 text-sm">
+          <p className="font-semibold text-red-800">No se pudieron cargar los datos</p>
+          <p className="text-red-700">{error}</p>
+          <p className="text-xs text-red-600">
+            Genera los archivos con{" "}
+            <code className="rounded bg-white px-1 py-0.5">
+              python scripts/preparar_datos.py
+            </code>{" "}
+            y recarga la página.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!datos || !geojson) {
+    return (
+      <main className="flex h-dvh items-center justify-center">
+        <p className="text-sm text-stone-500">Cargando resultados…</p>
+      </main>
+    );
+  }
+
+  const sinPoligono = lista.filter((t) => !conPoligono.has(t.ID)).length;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-stone-100 lg:h-dvh">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3">
+        <div>
+          <h1 className="text-base font-semibold leading-tight text-stone-900">
+            {datos.meta.titulo}
+          </h1>
+          <p className="text-xs text-stone-500">{datos.meta.subtitulo}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-stone-300 bg-white p-0.5 text-xs">
+            {(
+              [
+                ["ALCALDE", "Alcaldes"],
+                ["PREFECTO", "Prefectos"],
+              ] as [Dignidad, string][]
+            ).map(([clave, texto]) => (
+              <button
+                key={clave}
+                onClick={() => setDignidad(clave)}
+                className={`rounded-md px-3 py-1 font-medium ${
+                  dignidad === clave
+                    ? "bg-stone-800 text-white"
+                    : "text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-1.5 text-[11px] text-stone-500">
+            Colorear
+            <select
+              value={modo}
+              onChange={(e) => setModo(e.target.value as ModoColor)}
+              className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs text-stone-700 outline-none"
+            >
+              <option value="ganador">Ganador</option>
+              <option value="margen">Margen</option>
+              <option value="participacion">Participación</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <Indicadores items={kpis} />
+
+      <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:grid lg:grid-cols-[440px_1fr] lg:grid-rows-1">
+        <section className="order-1 flex h-[46vh] min-h-[300px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-2 lg:h-auto">
+          <Mapa
+            capaId={dignidad}
+            geojson={geojson}
+            territorios={territorios}
+            colorear={colorear}
+            seleccion={seleccion}
+            onSeleccionar={elegir}
+            foco={foco}
+            overlay={
+              <Leyenda
+                modo={modo}
+                organizaciones={organizaciones}
+                sinPoligono={modo === "ganador" ? sinPoligono : undefined}
+              />
+            }
+          />
+        </section>
+
+        <section className="order-2 flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-1 lg:min-h-0">
+          <div className="flex shrink-0 border-b border-stone-200 text-xs">
+            {(
+              [
+                ["territorio", "Territorio"],
+                ["top", `Top ${dignidad === "ALCALDE" ? "alcaldes" : "prefectos"}`],
+                ["organizaciones", "Organizaciones"],
+              ] as [Pestana, string][]
+            ).map(([clave, texto]) => (
+              <button
+                key={clave}
+                onClick={() => setPestana(clave)}
+                className={`flex-1 px-2 py-2 font-medium ${
+                  pestana === clave
+                    ? "border-b-2 border-stone-800 text-stone-900"
+                    : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                {texto}
+              </button>
+            ))}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {pestana === "territorio" && (
+              <div className="h-full overflow-auto">
+                <DetalleTerritorio
+                  territorio={seleccionado}
+                  resultados={datos.resultados[dignidad]}
+                  dignidad={dignidad}
+                  conPoligono={
+                    seleccionado ? conPoligono.has(seleccionado.ID) : true
+                  }
+                />
+              </div>
+            )}
+
+            {pestana === "top" && (
+              <TablaTop
+                territorios={lista}
+                dignidad={dignidad}
+                onElegir={elegir}
+              />
+            )}
+
+            {pestana === "organizaciones" && (
+              <RankingOrganizaciones
+                organizaciones={organizaciones}
+                totalVotos={totalVotos}
+                onElegir={elegir}
+              />
+            )}
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-stone-200 bg-white px-4 py-1.5 text-[10px] text-stone-400">
+        Fuente: {datos.meta.fuente} · datos preliminares · corte{" "}
+        {datos.meta.corte_cne[0] ?? "—"} · generado {datos.meta.generado.slice(0, 10)}
+      </footer>
+    </div>
+  );
+}
