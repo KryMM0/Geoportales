@@ -9,10 +9,12 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.supabase.example
 .env.supabase
 .vercel/
 
-# Datos: originales y derivados no van al repositorio
+# Datos originales: no van al repositorio.
+# web/public/datos/ SI se versiona: sin esos archivos, un clon saldria vacio.
 *.gpkg
 *.csv
 *.shp
@@ -23,13 +25,14 @@ dist/
 *.qmd
 *.sbn
 *.sbx
-/web/public/datos/
 scripts/.datos_tmp/
 respaldos/
 
 # Documentos de trabajo locales
 GUIA_GEOPORTAL*.md
 FICHA_PROYECTO.md
+CREDENCIALES*.md
+.claude/
 
 # Python
 __pycache__/

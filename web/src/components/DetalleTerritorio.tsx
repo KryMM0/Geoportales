@@ -2,7 +2,14 @@
 
 import type { Dignidad, Resultado, Territorio } from "@/lib/tipos";
 import { colorOrganizacion } from "@/lib/colores";
-import { fmtNumero, fmtPuntos, fmtPorcentaje } from "@/lib/formato";
+import {
+  actasPendientes,
+  fmtNumero,
+  fmtPuntos,
+  fmtPorcentaje,
+  margenDe,
+  UMBRAL_PENDIENTES,
+} from "@/lib/formato";
 
 type Props = {
   territorio: Territorio | null;
@@ -32,10 +39,8 @@ export default function DetalleTerritorio({
     );
   }
 
-  const margen =
-    territorio.PORC_1 != null && territorio.PORC_2 != null
-      ? territorio.PORC_1 - territorio.PORC_2
-      : null;
+  const margen = margenDe(territorio);
+  const pendientes = actasPendientes(territorio);
 
   const candidatos = resultados
     .filter((r) => r.ID === territorio.ID)
@@ -61,6 +66,14 @@ export default function DetalleTerritorio({
         </div>
         <p className="text-xs text-stone-500">{ambito}</p>
       </div>
+
+      {pendientes >= UMBRAL_PENDIENTES && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <strong>Resultado incompleto:</strong> está pendiente el{" "}
+          {fmtPorcentaje(pendientes)} de las actas. El ganador puede cambiar y la
+          participación aparece más baja de lo real.
+        </p>
+      )}
 
       {territorio.ORGANIZACION_1 ? (
         <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
@@ -113,13 +126,13 @@ export default function DetalleTerritorio({
             Votación ({candidatos.length} opciones)
           </p>
           <div className="overflow-hidden rounded-lg border border-stone-200">
-            <table className="w-full text-xs">
+            <table className="w-full table-fixed text-xs">
               <thead className="bg-stone-50 text-stone-500">
                 <tr>
-                  <th className="px-2 py-1.5 text-left font-medium">#</th>
+                  <th className="w-8 px-2 py-1.5 text-left font-medium">#</th>
                   <th className="px-2 py-1.5 text-left font-medium">Candidato</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Votos</th>
-                  <th className="px-2 py-1.5 text-right font-medium">%</th>
+                  <th className="w-16 px-2 py-1.5 text-right font-medium">Votos</th>
+                  <th className="w-16 px-2 py-1.5 text-right font-medium">%</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">

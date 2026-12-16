@@ -23,7 +23,7 @@ ELECCIONES/
 │  └─ cargar_postgis.py          # GPKG/CSV -> PostGIS (ruta servidor, opcional)
 ├─ db/migrations/001_esquema.sql # esquema PostGIS + vistas de ranking
 └─ web/                          # Next.js 16 + Tailwind + Leaflet
-   ├─ public/datos/              # salida del pipeline (no se versiona)
+   ├─ public/datos/              # salida del pipeline (se versiona)
    └─ src/
       ├─ app/                    # layout, página, estilos
       ├─ components/             # mapa, tablas, ranking, leyenda, KPIs
@@ -33,22 +33,25 @@ ELECCIONES/
 ## Requisitos
 
 - Node.js 20+ (probado con 26.14) y npm.
-- Python 3.10+ con `shapely` (el pipeline usa solo `sqlite3` de la biblioteca
+- Python 3.10+ con `shapely`, solo para regenerar los datos (el pipeline usa solo `sqlite3` de la biblioteca
   estándar para leer el GeoPackage; no necesita GDAL ni geopandas).
 
 ## Puesta en marcha
 
 ```bash
-# 1. Generar los datos estáticos (crea web/public/datos/)
-python scripts/preparar_datos.py
-
-# 2. Instalar y levantar la web
 cd web
 npm install
 npm run dev            # http://localhost:3100
 ```
 
-`npm run build` genera la compilación de producción y `npm start` la sirve.
+`npm run build` genera el sitio en `web/out/` y `npm start` lo sirve.
+
+Para actualizar los datos, coloca el nuevo `elecciones_2026.gpkg` en la raíz:
+
+```bash
+pip install -r scripts/requirements.txt
+python scripts/preparar_datos.py
+```
 
 ### Notas de Windows
 
@@ -63,10 +66,13 @@ Si PowerShell bloquea `npm.ps1`, invoca `cmd /c npm run dev`.
   ponderada y organización líder.
 - **Detalle del territorio**: ganador, margen, tabla completa de candidatos y
   avance del escrutinio (actas válidas, con novedad, pendientes).
-- **Top**: ranking de cantones/provincias por votos, por margen o alfabético,
-  con búsqueda y exportación a CSV.
-- **Organizaciones**: victorias, votos y porcentaje por organización, con la
-  lista de territorios ganados.
+- **Top**: 10, 25, 50 o todos los alcaldes (por cantón) o prefectos (por
+  provincia), por votos, porcentaje, margen o más reñidos; con filtros por
+  provincia y organización, y descarga en CSV.
+- **Organizaciones**: top por victorias o votos. Al elegir una se resalta en el
+  mapa y se ven sus candidatos más votados y los territorios que ganó.
+- **Más votado**: alcalde y prefecto con más votos del país y los cuatro que les
+  siguen, por total de votos o por porcentaje. Al tocar uno se abre en el mapa.
 
 ## Contrato de datos
 
@@ -88,8 +94,8 @@ que actualizar ambos lados.
 
 - La llave de unión es `ID` (`PRO-n`, `CAN-n`, `PAR-n`, `CIR-n-k`, `NAC`).
 - Solo se publican las dignidades 17 (prefecto) y 18 (alcalde).
-- El voto en el exterior (`PRO-26/27/28` y 39 "cantones" de países) aparece en
-  tablas y rankings, pero no en el mapa porque no tiene polígono.
+- El voto en el exterior no aparece: solo existe para el CPCCS, que este
+  geoportal no publica.
 - Galápagos no tiene resultados de prefecto y Sevilla Don Bosco
   (`CAN-927`) no tiene polígono; la interfaz lo indica en vez de inventar datos.
 
@@ -115,10 +121,10 @@ El esquema incluye las vistas `v_ganadores_alcalde`, `v_ganadores_prefecto` y
 
 ## Publicación
 
-El repositorio está listo para subirse a GitHub (sin datos ni secretos). Para
-desplegar hay dos caminos:
+El repositorio no contiene claves ni los archivos originales.
 
-1. **Estático**: `output: "export"` en `web/next.config.ts`, `npm run build` y
-   publicar `web/out/` en GitHub Pages, Netlify o cualquier CDN.
-2. **Servidor**: desplegar `web/` en Vercel o similar y, si se adopta PostGIS,
-   añadir las variables de entorno en el panel del proveedor (nunca en el repo).
+1. **GitHub Pages**: en Settings > Pages elegir **GitHub Actions** como origen y
+   luego ejecutar Actions > Sitio > Run workflow. Con un repositorio privado,
+   Pages requiere un plan de pago.
+2. **Vercel**: importar el repositorio con `web` como carpeta raíz. No necesita
+   variables de entorno.

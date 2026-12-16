@@ -22,7 +22,9 @@ body {
   border-color: #d6d3d1;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
   padding: 4px 8px;
+  width: max-content;
   max-width: 240px;
+  white-space: normal;
 }
 
 .leaflet-control-attribution {

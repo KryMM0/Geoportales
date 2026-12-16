@@ -1,7 +1,8 @@
 import type { Datos } from "./tipos";
 
 async function json<T>(ruta: string): Promise<T> {
-  const respuesta = await fetch(`/datos/${ruta}`);
+  // Ruta relativa: funciona igual en la raiz que en un subdirectorio (GitHub Pages).
+  const respuesta = await fetch(`datos/${ruta}`);
   if (!respuesta.ok) {
     throw new Error(`No se pudo leer ${ruta} (${respuesta.status})`);
   }

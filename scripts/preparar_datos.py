@@ -93,7 +93,8 @@ def leer_territorios(con: sqlite3.Connection):
                ELECTORES, PARTICIPACION, ACTAS_VALIDAS, ACTAS_NOVEDAD,
                ACTAS_PENDIENTES, CORTE_CNE
         from territorios
-        where COD_DIGNIDAD in (17, 18)
+        where (COD_DIGNIDAD = 17 and NIVEL = 'PROVINCIA')
+           or (COD_DIGNIDAD = 18 and NIVEL = 'CANTON')
         order by COD_DIGNIDAD, NIVEL, ID
     """
     cols = [d[0] for d in con.execute(sql).description]

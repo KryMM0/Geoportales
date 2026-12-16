@@ -1,23 +1,38 @@
-// Colores estables: la misma organizacion tiene el mismo color en todo el tablero.
+// Color fijo por organizacion: la misma tiene el mismo color en todo el tablero.
+// Mas de 100 organizaciones ganan algun territorio y no hay tantos colores
+// distinguibles: solo las cinco con mas victorias tienen color propio y las
+// demas comparten un gris. Para ver una en concreto se resalta en el mapa.
 
-const PALETA = [
-  "#1d4ed8", "#dc2626", "#059669", "#d97706", "#7c3aed",
-  "#0891b2", "#be123c", "#4d7c0f", "#9333ea", "#b45309",
-  "#0f766e", "#c2410c", "#4338ca", "#a21caf", "#15803d",
-  "#b91c1c", "#0369a1", "#854d0e", "#6d28d9", "#047857",
-];
+const PRINCIPALES: Record<string, { corto: string; color: string }> = {
+  "MOVIMIENTO ACCION DEMOCRATICA NACIONAL, ADN": { corto: "ADN", color: "#4a3aa7" },
+  "MOVIMIENTO DE UNIDAD PLURINACIONAL PACHAKUTIK": { corto: "Pachakutik", color: "#e34948" },
+  "PARTIDO AVANZA": { corto: "Avanza", color: "#2a78d6" },
+  "MOVIMIENTO CENTRO DEMOCRÁTICO": { corto: "Centro Democrático", color: "#1baf7a" },
+  "PARTIDO SOCIAL CRISTIANO": { corto: "Social Cristiano", color: "#eda100" },
+};
 
-const SIN_DATO = "#d6d3d1";
+export const SIN_DATO = "#f5f5f4";
+export const OTRAS = "#a8a29e";
+/** Territorios que no son de la organizacion resaltada. */
+export const ATENUADO = "#e7e5e4";
+/** Resaltado de una organizacion sin color propio. */
+const RESALTE = "#be185d";
 
-export function colorOrganizacion(nombre: string): string {
-  let h = 0;
-  for (let i = 0; i < nombre.length; i++) {
-    h = (h * 31 + nombre.charCodeAt(i)) | 0;
-  }
-  return PALETA[Math.abs(h) % PALETA.length];
+export function esPrincipal(nombre: string): boolean {
+  return nombre in PRINCIPALES;
 }
 
-export { SIN_DATO };
+export function colorOrganizacion(nombre: string): string {
+  return PRINCIPALES[nombre]?.color ?? OTRAS;
+}
+
+export function colorResaltado(nombre: string): string {
+  return PRINCIPALES[nombre]?.color ?? RESALTE;
+}
+
+export function nombreCorto(nombre: string): string {
+  return PRINCIPALES[nombre]?.corto ?? nombre;
+}
 
 // --------------------------------------------------------------- escalas
 

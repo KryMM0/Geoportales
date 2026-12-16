@@ -1,18 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Datos, Dignidad, Territorio } from "@/lib/tipos";
+import type { Datos, Dignidad, Organizacion, Territorio } from "@/lib/tipos";
 import { cargarDatos } from "@/lib/cargar";
-import { colorOrganizacion, colorPorMargen, colorPorParticipacion, SIN_DATO } from "@/lib/colores";
-import { fmtNumero, fmtPorcentaje } from "@/lib/formato";
+import {
+  ATENUADO,
+  colorOrganizacion,
+  colorPorMargen,
+  colorPorParticipacion,
+  colorResaltado,
+  nombreCorto,
+  SIN_DATO,
+} from "@/lib/colores";
+import { fmtNumero, fmtPorcentaje, margenDe } from "@/lib/formato";
 import Mapa from "@/components/Mapa";
 import Leyenda, { type ModoColor } from "@/components/Leyenda";
 import Indicadores from "@/components/Indicadores";
 import DetalleTerritorio from "@/components/DetalleTerritorio";
 import TablaTop from "@/components/TablaTop";
+import MasVotados from "@/components/MasVotados";
 import RankingOrganizaciones from "@/components/RankingOrganizaciones";
 
-type Pestana = "territorio" | "top" | "organizaciones";
+const SIN_TERRITORIOS: Record<string, Territorio> = {};
+const SIN_ORGANIZACIONES: Organizacion[] = [];
+
+type Pestana = "territorio" | "top" | "organizaciones" | "masvotados";
 
 export default function Dashboard() {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -22,6 +34,7 @@ export default function Dashboard() {
   const [pestana, setPestana] = useState<Pestana>("top");
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [foco, setFoco] = useState<string | null>(null);
+  const [resaltada, setResaltada] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -38,7 +51,7 @@ export default function Dashboard() {
   }, []);
 
   const nivel = dignidad === "ALCALDE" ? "CANTON" : "PROVINCIA";
-  const territorios = datos?.territorios[nivel] ?? {};
+  const territorios = datos?.territorios[nivel] ?? SIN_TERRITORIOS;
   const geojson = datos
     ? dignidad === "ALCALDE"
       ? datos.cantones
@@ -55,14 +68,27 @@ export default function Dashboard() {
     return ids;
   }, [geojson]);
 
-  const organizaciones = datos?.organizaciones[dignidad].organizaciones ?? [];
+  const organizaciones = datos?.organizaciones[dignidad].organizaciones ?? SIN_ORGANIZACIONES;
   const totalVotos = datos?.organizaciones[dignidad].votos_totales ?? 0;
   const seleccionado: Territorio | null = seleccion ? territorios[seleccion] ?? null : null;
 
-  useEffect(() => {
+  function cambiarDignidad(nueva: Dignidad) {
+    if (nueva === dignidad) return;
+    setDignidad(nueva);
     setSeleccion(null);
     setFoco(null);
-  }, [dignidad]);
+    setResaltada(null);
+  }
+
+  function elegirEn(destino: Dignidad, id: string) {
+    cambiarDignidad(destino);
+    elegir(id);
+  }
+
+  const resaltar = useCallback((organizacion: string | null) => {
+    setResaltada(organizacion);
+    if (organizacion) setModo("ganador");
+  }, []);
 
   const elegir = useCallback((id: string) => {
     setSeleccion(id);
@@ -74,18 +100,18 @@ export default function Dashboard() {
     (t: Territorio | undefined) => {
       if (!t) return SIN_DATO;
       if (modo === "ganador") {
-        return t.ORGANIZACION_1
-          ? colorOrganizacion(t.ORGANIZACION_1)
-          : SIN_DATO;
+        if (!t.ORGANIZACION_1) return SIN_DATO;
+        if (resaltada) {
+          return t.ORGANIZACION_1 === resaltada ? colorResaltado(resaltada) : ATENUADO;
+        }
+        return colorOrganizacion(t.ORGANIZACION_1);
       }
       if (modo === "margen") {
-        return colorPorMargen(
-          t.PORC_1 != null && t.PORC_2 != null ? t.PORC_1 - t.PORC_2 : null
-        );
+        return colorPorMargen(margenDe(t));
       }
       return colorPorParticipacion(t.PARTICIPACION);
     },
-    [modo]
+    [modo, resaltada]
   );
 
   const kpis = useMemo(() => {
@@ -113,7 +139,7 @@ export default function Dashboard() {
       },
       {
         etiqueta: "Organización líder",
-        valor: lider ? lider.organizacion : "—",
+        valor: lider ? nombreCorto(lider.organizacion) : "—",
         detalle: lider
           ? `${lider.victorias} victorias · ${fmtPorcentaje(lider.porcentaje)} de los votos`
           : undefined,
@@ -148,7 +174,9 @@ export default function Dashboard() {
     );
   }
 
-  const sinPoligono = lista.filter((t) => !conPoligono.has(t.ID)).length;
+  const sinPoligono = lista
+    .filter((t) => !conPoligono.has(t.ID))
+    .map((t) => t.TERRITORIO);
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-100 lg:h-dvh">
@@ -170,7 +198,8 @@ export default function Dashboard() {
             ).map(([clave, texto]) => (
               <button
                 key={clave}
-                onClick={() => setDignidad(clave)}
+                onClick={() => cambiarDignidad(clave)}
+                aria-pressed={dignidad === clave}
                 className={`rounded-md px-3 py-1 font-medium ${
                   dignidad === clave
                     ? "bg-stone-800 text-white"
@@ -199,8 +228,8 @@ export default function Dashboard() {
 
       <Indicadores items={kpis} />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:grid lg:grid-cols-[440px_1fr] lg:grid-rows-1">
-        <section className="order-1 flex h-[46vh] min-h-[300px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-2 lg:h-auto">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:grid lg:grid-cols-[minmax(340px,440px)_1fr] lg:grid-rows-1">
+        <section className="order-1 flex h-[62vh] min-h-[380px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:order-2 lg:h-auto">
           <Mapa
             capaId={dignidad}
             geojson={geojson}
@@ -213,7 +242,9 @@ export default function Dashboard() {
               <Leyenda
                 modo={modo}
                 organizaciones={organizaciones}
-                sinPoligono={modo === "ganador" ? sinPoligono : undefined}
+                sinPoligono={sinPoligono}
+                resaltada={resaltada}
+                onResaltar={resaltar}
               />
             }
           />
@@ -226,12 +257,13 @@ export default function Dashboard() {
                 ["territorio", "Territorio"],
                 ["top", `Top ${dignidad === "ALCALDE" ? "alcaldes" : "prefectos"}`],
                 ["organizaciones", "Organizaciones"],
+                ["masvotados", "Más votado"],
               ] as [Pestana, string][]
             ).map(([clave, texto]) => (
               <button
                 key={clave}
                 onClick={() => setPestana(clave)}
-                className={`flex-1 px-2 py-2 font-medium ${
+                className={`flex-auto px-1.5 py-2 font-medium ${
                   pestana === clave
                     ? "border-b-2 border-stone-800 text-stone-900"
                     : "text-stone-500 hover:text-stone-800"
@@ -256,26 +288,37 @@ export default function Dashboard() {
               </div>
             )}
 
-            {pestana === "top" && (
+            {/* ocultas, no desmontadas: conservan filtros al ver un territorio */}
+            <div className="h-full" hidden={pestana !== "top"}>
               <TablaTop
+                key={dignidad}
                 territorios={lista}
                 dignidad={dignidad}
                 onElegir={elegir}
               />
-            )}
+            </div>
 
-            {pestana === "organizaciones" && (
+            <div className="h-full" hidden={pestana !== "organizaciones"}>
               <RankingOrganizaciones
+                key={dignidad}
+                dignidad={dignidad}
+                resultados={datos.resultados[dignidad]}
+                resaltada={resaltada}
+                onResaltar={resaltar}
                 organizaciones={organizaciones}
                 totalVotos={totalVotos}
                 onElegir={elegir}
               />
-            )}
+            </div>
+
+            <div className="h-full" hidden={pestana !== "masvotados"}>
+              <MasVotados territorios={datos.territorios} onElegir={elegirEn} />
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-stone-200 bg-white px-4 py-1.5 text-[10px] text-stone-400">
+      <footer className="border-t border-stone-200 bg-white px-4 py-1.5 text-[10px] text-stone-500">
         Fuente: {datos.meta.fuente} · datos preliminares · corte{" "}
         {datos.meta.corte_cne[0] ?? "—"} · generado {datos.meta.generado.slice(0, 10)}
       </footer>

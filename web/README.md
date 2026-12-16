@@ -10,5 +10,5 @@ npm run dev      # http://localhost:3100
 npm run build
 ```
 
-Los datos se generan antes con `python ../scripts/preparar_datos.py` y quedan en
-`public/datos/` (no versionados).
+Los datos ya vienen en `public/datos/`. Para regenerarlos:
+`python ../scripts/preparar_datos.py`.

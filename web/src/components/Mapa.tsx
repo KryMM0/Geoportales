@@ -35,7 +35,15 @@ export default function Mapa({
   const capa = useRef<Leaflet.GeoJSON | null>(null);
   const porId = useRef<Map<string, Leaflet.Path>>(new Map());
   const capaActual = useRef<string>("");
+  const seleccionRef = useRef(seleccion);
+  const focoRef = useRef(foco);
   const [listo, setListo] = useState(false);
+
+  // los eventos de cada poligono leen la seleccion vigente, no la del montaje
+  useEffect(() => {
+    seleccionRef.current = seleccion;
+    focoRef.current = foco;
+  }, [seleccion, foco]);
 
   // Inicializacion del mapa (una vez)
   useEffect(() => {
@@ -156,10 +164,10 @@ export default function Mapa({
           path.bindTooltip(crearTooltip(id, nombre), { sticky: true });
           path.on("click", () => onSeleccionar(id));
           path.on("mouseover", () => {
-            if (id !== seleccion) path.setStyle({ weight: 2, color: "#44403c" });
+            if (id !== seleccionRef.current) path.setStyle({ weight: 2, color: "#44403c" });
           });
           path.on("mouseout", () => {
-            if (id !== seleccion) path.setStyle({ weight: 0.7, color: "#78716c" });
+            if (id !== seleccionRef.current) path.setStyle({ weight: 0.7, color: "#78716c" });
           });
         },
       }).addTo(m);
@@ -170,11 +178,15 @@ export default function Mapa({
       if (capaActual.current !== capaId) {
         capaActual.current = capaId;
         // Galápagos estira el encuadre: se ajusta solo al continente
-        const b = limitesContinente(L, geojson);
-        const limites = b.isValid() ? b : geo.getBounds();
+        const b = limitesZona(L, geojson, "continente");
+        // si el cambio de capa viene con un territorio elegido, se va directo a él
+        const elegido = focoRef.current
+          ? (porId.current.get(focoRef.current) as Leaflet.Polygon | undefined)
+          : undefined;
+        const limites = elegido?.getBounds() ?? (b.isValid() ? b : geo.getBounds());
         const encuadrar = () => {
           m.invalidateSize();
-          m.fitBounds(limites, { padding: [8, 8] });
+          m.fitBounds(limites, elegido ? { padding: [24, 24], maxZoom: 10 } : { padding: [8, 8] });
         };
         encuadrar();
         requestAnimationFrame(encuadrar);
@@ -220,21 +232,45 @@ export default function Mapa({
     }
   }, [foco]);
 
+  async function irA(zona: Zona) {
+    const L = await cargarLeaflet();
+    const limites = limitesZona(L, geojson, zona);
+    if (limites.isValid()) mapa.current?.fitBounds(limites, { padding: [8, 8] });
+  }
+
   return (
-    <div className="relative h-full w-full">
-      <div ref={contenedor} className="absolute inset-0 z-0" />
-      {overlay ? <div className="absolute bottom-3 left-3 z-10">{overlay}</div> : null}
+    <div className="relative flex h-full w-full flex-col">
+      <div ref={contenedor} className="z-0 min-h-0 w-full flex-1" />
+      <div className="absolute right-3 top-3 z-10 flex rounded-lg border border-stone-300 bg-white p-0.5 text-[11px] shadow-sm">
+        <button
+          onClick={() => irA("continente")}
+          className="rounded-md px-2 py-1 text-stone-700 hover:bg-stone-100"
+        >
+          Continente
+        </button>
+        <button
+          onClick={() => irA("galapagos")}
+          className="rounded-md px-2 py-1 text-stone-700 hover:bg-stone-100"
+        >
+          Galápagos
+        </button>
+      </div>
+      {overlay ? <div className="z-10 lg:absolute lg:bottom-3 lg:left-3">{overlay}</div> : null}
     </div>
   );
 }
 
-function limitesContinente(
+type Zona = "continente" | "galapagos";
+
+function limitesZona(
   L: typeof import("leaflet"),
-  fc: FeatureCollection
+  fc: FeatureCollection,
+  zona: Zona
 ): Leaflet.LatLngBounds {
   const limites = L.latLngBounds([]);
   for (const f of fc.features) {
-    if (f.properties?.PROVINCIA === "GALAPAGOS") continue;
+    const esGalapagos = f.properties?.PROVINCIA === "GALAPAGOS";
+    if (esGalapagos !== (zona === "galapagos")) continue;
     const g = f.geometry;
     if (!g) continue;
     const poligonos =
