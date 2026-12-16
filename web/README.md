@@ -1,8 +1,7 @@
 # web
 
 Aplicación Next.js del geoportal. La documentación del proyecto está en el
-[README principal](../README.md) y la técnica en
-[ARQUITECTURA.md](../ARQUITECTURA.md).
+[README principal](../README.md).
 
 ```bash
 npm install

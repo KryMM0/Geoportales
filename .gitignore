@@ -31,6 +31,7 @@ respaldos/
 # Documentos de trabajo locales
 GUIA_GEOPORTAL*.md
 FICHA_PROYECTO.md
+ARQUITECTURA.md
 CREDENCIALES*.md
 .claude/
 
